@@ -38,10 +38,9 @@
                     name="import_file"
                     accept=".csv,.json,.txt,text/csv,application/json"
                     onchange="var file = this.files[0]
-                    $('.btn-file-input-value').val(file.name)
-                    $('.btn-file-upload').removeClass('hide')
-                    $('.btn-file-input-change').removeClass('hide')
-                    $('.btn-file-input-choose').addClass('hide')"
+                    document.querySelectorAll('.btn-file-input-value').forEach((el) => el.value = file.name)
+                    document.querySelectorAll('.btn-file-upload, .btn-file-input-change').forEach((el) => el.classList.remove('hide'))
+                    document.querySelectorAll('.btn-file-input-choose').forEach((el) => el.classList.add('hide'))"
                     value=""
                 />
             </div>
