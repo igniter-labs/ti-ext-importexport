@@ -65,6 +65,7 @@ trait UpsertsCustomers
             $customer->last_name ??= '';
             $customer->status ??= true;
             $customer->last_location_area = '';
+            $customer->forceFill(['email_verified_at' => $customer->freshTimestamp()]);
         }
 
         $customer->save();
