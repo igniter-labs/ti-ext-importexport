@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IgniterLabs\ImportExport\Tests\Models;
 
+use Igniter\Cart\Models\Order;
 use Igniter\System\Models\Country;
 use Igniter\User\Models\Customer;
 use Igniter\User\Models\CustomerGroup;
@@ -58,6 +59,28 @@ it('creates customers, splits full names and adds addresses without sending emai
 
     Mail::assertNothingSent();
     Mail::assertNothingQueued();
+});
+
+it('marks imported customers as verified and claims their guest orders', function(): void {
+    $order = Order::factory()->create(['customer_id' => null, 'email' => 'jane@example.com']);
+
+    (new CustomerImport(['update_existing' => true]))->importData([
+        ['email' => 'Jane@Example.com', 'first_name' => 'Jane'],
+    ]);
+
+    $jane = Customer::query()->firstWhere('email', 'jane@example.com');
+    expect($jane->hasVerifiedEmail())->toBeTrue()
+        ->and($order->fresh()->customer_id)->toBe($jane->getKey());
+});
+
+it('does not change the verified state of an existing customer when updating', function(): void {
+    $customer = Customer::factory()->create(['email' => 'jane@example.com', 'email_verified_at' => null]);
+
+    (new CustomerImport(['update_existing' => true]))->importData([
+        ['email' => 'jane@example.com', 'first_name' => 'Jane'],
+    ]);
+
+    expect($customer->fresh()->hasVerifiedEmail())->toBeFalse();
 });
 
 it('updates existing customers without duplicating addresses', function(): void {
