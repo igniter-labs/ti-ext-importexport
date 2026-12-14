@@ -60,7 +60,8 @@ trait UpsertsCustomers
 
         $customer->forceFill($attributes);
 
-        if (!$customer->exists) {
+        $isNew = !$customer->exists;
+        if ($isNew) {
             $customer->first_name ??= '';
             $customer->last_name ??= '';
             $customer->status ??= true;
@@ -69,6 +70,13 @@ trait UpsertsCustomers
         }
 
         $customer->save();
+
+        // The importing admin vouches for a new customer's email, so the guest orders
+        // and reservations placed with it become theirs. An existing customer keeps
+        // their verification state, so nothing is claimed for them here.
+        if ($isNew) {
+            $customer->saveCustomerGuestOrder();
+        }
 
         $addresses = $data['addresses'] ?? [array_only($data, ['address_1', 'address_2', 'city', 'state', 'postcode', 'country'])];
         foreach ($addresses as $address) {
