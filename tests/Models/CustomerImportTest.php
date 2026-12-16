@@ -83,6 +83,18 @@ it('does not change the verified state of an existing customer when updating', f
     expect($customer->fresh()->hasVerifiedEmail())->toBeFalse();
 });
 
+it('does not claim guest orders for an existing customer when updating', function(): void {
+    $customer = Customer::factory()->create(['email' => 'jane@example.com', 'email_verified_at' => null]);
+    $order = Order::factory()->create(['customer_id' => null, 'email' => 'jane@example.com']);
+
+    (new CustomerImport(['update_existing' => true]))->importData([
+        ['email' => 'jane@example.com', 'first_name' => 'Jane'],
+    ]);
+
+    expect($order->fresh()->customer_id)->toBeNull()
+        ->and($customer->fresh()->hasVerifiedEmail())->toBeFalse();
+});
+
 it('updates existing customers without duplicating addresses', function(): void {
     $customer = Customer::factory()->create(['email' => 'jane@example.com', 'first_name' => 'Old', 'last_name' => 'Name']);
     $customer->addresses()->create(['address_1' => '1 High Street', 'postcode' => 'E1 6AN', 'country_id' => 1]);

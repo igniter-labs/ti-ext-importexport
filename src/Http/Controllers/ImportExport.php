@@ -8,6 +8,7 @@ use Igniter\Admin\Classes\AdminController;
 use Igniter\Admin\Facades\AdminMenu;
 use Igniter\Admin\Facades\Template;
 use Igniter\Flame\Exception\FlashException;
+use Igniter\User\Facades\AdminAuth;
 use IgniterLabs\ImportExport\Classes\ImportExportManager;
 use IgniterLabs\ImportExport\Http\Actions\ExportController;
 use IgniterLabs\ImportExport\Http\Actions\ImportController;
@@ -84,10 +85,23 @@ class ImportExport extends AdminController
         throw_if(!in_array($context, ['import', 'export']), new FlashException('Invalid type specified'));
 
         $this->vars['context'] = $context;
-        $this->vars['importExports'] = resolve(ImportExportManager::class)->listImportExportsForType($context);
+        $this->vars['importExports'] = $this->listPermittedImportExports($context);
 
         return [
             '#importExportModalContent' => $this->makePartial($context === 'export' ? 'new_export_popup' : 'new_import_popup'),
         ];
+    }
+
+    /**
+     * Only offer the import/export types the staff member may use.
+     */
+    protected function listPermittedImportExports(string $context): array
+    {
+        $user = AdminAuth::getUser();
+
+        return array_filter(
+            resolve(ImportExportManager::class)->listImportExportsForType($context),
+            fn(array $config): bool => !($permissions = (array)array_get($config, 'permissions')) || $user?->hasPermission($permissions),
+        );
     }
 }
