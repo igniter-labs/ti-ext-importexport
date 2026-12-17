@@ -11,6 +11,7 @@ use IgniterLabs\ImportExport\Models\History;
 use IgniterLabs\ImportExport\Models\ImportModel;
 use IgniterLabs\ImportExport\Notifications\ImportFinishedNotification;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
 use RuntimeException;
 use Throwable;
 
@@ -25,7 +26,7 @@ use Throwable;
  */
 class ProcessImportJob implements ShouldQueue
 {
-    use \Illuminate\Foundation\Queue\Queueable;
+    use Queueable;
 
     /**
      * Imports are not retried, a retry could create duplicate records.
