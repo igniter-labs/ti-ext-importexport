@@ -9,6 +9,8 @@ use Igniter\Flame\Database\Model;
 use Igniter\Flame\Support\Facades\File;
 use Igniter\User\Models\User;
 use IgniterLabs\ImportExport\Classes\ImportExportManager;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -29,13 +31,11 @@ use Illuminate\Support\Str;
  * @method static History create(array $attributes = [])
  * @mixin Model
  */
+#[Unguarded]
+#[Table(name: 'importexport_history')]
 class History extends Model
 {
     use HasFactory;
-
-    protected $table = 'importexport_history';
-
-    protected $guarded = [];
 
     public $timestamps = true;
 

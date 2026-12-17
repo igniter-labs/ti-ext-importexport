@@ -6,6 +6,7 @@ namespace IgniterLabs\ImportExport\Models;
 
 use Exception;
 use IgniterLabs\ImportExport\Traits\UpsertsCustomers;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Facades\Validator;
 use Override;
 
@@ -14,13 +15,10 @@ use Override;
  *
  * @property bool $update_existing
  */
+#[Table(name: 'customers', key: 'customer_id')]
 class CustomerImport extends ImportModel
 {
     use UpsertsCustomers;
-
-    protected $table = 'customers';
-
-    protected $primaryKey = 'customer_id';
 
     #[Override]
     public function importData(array $results): void

@@ -6,6 +6,8 @@ namespace IgniterLabs\ImportExport\Models;
 
 use Igniter\Cart\Models\Category;
 use Igniter\Flame\Database\Model;
+use Illuminate\Database\Eloquent\Attributes\Appends;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Override;
 
 /**
@@ -23,20 +25,16 @@ use Override;
  * @property-read mixed $menu_categories
  * @mixin Model
  */
+#[Appends([
+    'categories',
+])]
+#[Table(name: 'menus', key: 'menu_id')]
 class MenuExport extends ExportModel
 {
-    protected $table = 'menus';
-
-    protected $primaryKey = 'menu_id';
-
     public $relation = [
         'belongsToMany' => [
             'menu_categories' => [Category::class, 'table' => 'menu_categories', 'foreignKey' => 'menu_id'],
         ],
-    ];
-
-    protected $appends = [
-        'categories',
     ];
 
     #[Override]

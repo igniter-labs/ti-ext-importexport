@@ -6,6 +6,7 @@ namespace IgniterLabs\ImportExport\Models;
 
 use Exception;
 use IgniterLabs\ImportExport\Traits\UpsertsLocations;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Facades\Validator;
 use Override;
 
@@ -14,13 +15,10 @@ use Override;
  *
  * @property bool $update_existing
  */
+#[Table(name: 'locations', key: 'location_id')]
 class LocationImport extends ImportModel
 {
     use UpsertsLocations;
-
-    protected $table = 'locations';
-
-    protected $primaryKey = 'location_id';
 
     #[Override]
     public function importData(array $results): void
