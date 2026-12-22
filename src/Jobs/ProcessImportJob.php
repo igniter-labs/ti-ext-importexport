@@ -10,11 +10,8 @@ use IgniterLabs\ImportExport\Classes\Sources\ImportSource;
 use IgniterLabs\ImportExport\Models\History;
 use IgniterLabs\ImportExport\Models\ImportModel;
 use IgniterLabs\ImportExport\Notifications\ImportFinishedNotification;
-use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Queue\SerializesModels;
+use Illuminate\Foundation\Queue\Queueable;
 use RuntimeException;
 use Throwable;
 
@@ -29,10 +26,7 @@ use Throwable;
  */
 class ProcessImportJob implements ShouldQueue
 {
-    use Dispatchable;
-    use InteractsWithQueue;
     use Queueable;
-    use SerializesModels;
 
     /**
      * Imports are not retried, a retry could create duplicate records.

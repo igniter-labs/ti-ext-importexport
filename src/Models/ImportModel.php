@@ -7,16 +7,16 @@ namespace IgniterLabs\ImportExport\Models;
 use Closure;
 use Igniter\Flame\Database\Model;
 use IgniterLabs\ImportExport\Classes\Sources\ImportSource;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use League\Csv\Reader as CsvReader;
 use League\Csv\Statement as CsvStatement;
 
 /**
  * Import Model
  */
+#[Unguarded]
 abstract class ImportModel extends Model
 {
-    protected $guarded = [];
-
     /**
      * @var array Import statistics store.
      */

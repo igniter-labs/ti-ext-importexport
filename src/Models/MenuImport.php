@@ -9,6 +9,7 @@ use Igniter\Cart\Models\Category;
 use Igniter\Cart\Models\Menu;
 use Igniter\Flame\Database\Model;
 use Igniter\Local\Models\Location;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Facades\Validator;
 use Override;
 
@@ -28,12 +29,9 @@ use Override;
  * @property string|null $updated_at
  * @mixin Model
  */
+#[Table(name: 'menus', key: 'menu_id')]
 class MenuImport extends ImportModel
 {
-    protected $table = 'menus';
-
-    protected $primaryKey = 'menu_id';
-
     protected $categoryNameCache = [];
 
     #[Override]

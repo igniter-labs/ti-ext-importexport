@@ -123,7 +123,7 @@ it('throws exception when import file has blank or duplicate headers', function(
 ]);
 
 it('redirects to import page after uploading valid import file', function(): void {
-    History::query()->truncate();
+    History::query()->delete();
     File::deleteDirectory(dirname((new History)->getCsvPath()));
 
     $file = UploadedFile::fake()->image('import_file.csv');
@@ -389,7 +389,7 @@ it('imports customers and locations from csv files with custom headers', functio
 ]);
 
 it('uploads a platform export file', function(): void {
-    History::query()->truncate();
+    History::query()->delete();
 
     actingAsSuperUser()
         ->post(route('igniterlabs.importexport.import_export'), [

@@ -17,9 +17,9 @@ class HistoryFactory extends Factory
     {
         return [
             'user_id' => 1,
-            'uuid' => $this->faker->uuid(),
-            'type' => $this->faker->randomElement(['import', 'export']),
-            'code' => $this->faker->slug(3),
+            'uuid' => fake()->uuid(),
+            'type' => fake()->randomElement(['import', 'export']),
+            'code' => fake()->slug(3),
             'status' => 'pending',
         ];
     }

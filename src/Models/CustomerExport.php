@@ -6,6 +6,7 @@ namespace IgniterLabs\ImportExport\Models;
 
 use Igniter\User\Models\Address;
 use Igniter\User\Models\Customer;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Override;
 
 /**
@@ -14,12 +15,9 @@ use Override;
  * Exports one row per customer using the same columns as CustomerImport,
  * so an exported file can be imported again without remapping columns.
  */
+#[Table(name: 'customers', key: 'customer_id')]
 class CustomerExport extends ExportModel
 {
-    protected $table = 'customers';
-
-    protected $primaryKey = 'customer_id';
-
     #[Override]
     public function exportData(array $columns, array $options = []): array
     {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace IgniterLabs\ImportExport\Models;
 
 use Igniter\Local\Models\Location;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Override;
 
 /**
@@ -13,12 +14,9 @@ use Override;
  * Exports locations using the same columns as LocationImport,
  * so an exported file can be imported again without remapping columns.
  */
+#[Table(name: 'locations', key: 'location_id')]
 class LocationExport extends ExportModel
 {
-    protected $table = 'locations';
-
-    protected $primaryKey = 'location_id';
-
     #[Override]
     public function exportData(array $columns, array $options = []): array
     {

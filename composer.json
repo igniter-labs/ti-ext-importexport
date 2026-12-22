@@ -22,7 +22,7 @@
         "larastan/larastan": "^3.0",
         "sampoyigi/testbench": "^1.0",
         "pestphp/pest-plugin-laravel": "^4.0",
-        "rector/rector": "^2.0"
+        "rector/rector": "^2.9.4"
     },
     "autoload": {
         "psr-4": {
