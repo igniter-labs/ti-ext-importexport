@@ -40,19 +40,17 @@ class MenuExport extends ExportModel
     #[Override]
     public function exportData(array $columns, array $options = []): array
     {
+        return iterator_to_array($this->exportRows($columns, $options), false);
+    }
+
+    #[Override]
+    public function exportRows(array $columns, array $options = []): iterable
+    {
         $query = self::query()->with([
             'menu_categories',
-        ]);
+        ])->orderBy('menu_id');
 
-        if ($offset = array_get($options, 'offset')) {
-            $query->offset($offset);
-        }
-
-        if ($limit = array_get($options, 'limit')) {
-            $query->limit($limit);
-        }
-
-        return $query->get()->toArray();
+        return $this->chunkedRows($query, $options, fn(MenuExport $menu): array => $menu->toArray());
     }
 
     public function getCategoriesAttribute(): string

@@ -21,17 +21,15 @@ class CustomerExport extends ExportModel
     #[Override]
     public function exportData(array $columns, array $options = []): array
     {
+        return iterator_to_array($this->exportRows($columns, $options), false);
+    }
+
+    #[Override]
+    public function exportRows(array $columns, array $options = []): iterable
+    {
         $query = Customer::query()->with(['group', 'address', 'addresses'])->orderBy('customer_id');
 
-        if ($offset = array_get($options, 'offset')) {
-            $query->offset($offset);
-        }
-
-        if ($limit = array_get($options, 'limit')) {
-            $query->limit($limit);
-        }
-
-        return $query->get()->map(fn(Customer $customer): array => $this->mapCustomer($customer))->all();
+        return $this->chunkedRows($query, $options, $this->mapCustomer(...));
     }
 
     protected function mapCustomer(Customer $customer): array

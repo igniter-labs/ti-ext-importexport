@@ -196,12 +196,11 @@ class ExportController extends ControllerAction
             $exportColumns = $this->processExportColumnsFromRequest($validated);
             $exportOptions = array_except($validated, ['ExportSecondary', 'export_columns', 'visible_columns']);
 
-            $csvWriter = $exportModel->export($exportColumns, $exportOptions);
-
             $csvPath = $history->getCsvPath();
             File::ensureDirectoryExists(dirname($csvPath));
 
-            File::put($csvPath, $csvWriter->toString());
+            // Written row by row, so a large export does not raise the worker's memory for good.
+            $exportModel->exportToFile($exportColumns, $exportOptions, $csvPath);
 
             $history->markCompleted();
 
