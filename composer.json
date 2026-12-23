@@ -14,7 +14,7 @@
         "export"
     ],
     "require": {
-        "tastyigniter/core": "^v4.0",
+        "tastyigniter/core": "5.x-dev as 5.0",
         "league/csv": "~9.1"
     },
     "require-dev": {
