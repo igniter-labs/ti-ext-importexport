@@ -87,10 +87,10 @@
                 }
 
                 timer = setTimeout(function () {
-                    $.request('onRefreshHistory', {
+                    ti.request('onRefreshHistory', {
                         data: {page: new URLSearchParams(window.location.search).get('page') || 1},
                         progressBar: false,
-                    }).always(poll)
+                    }).then(poll, poll)
                 }, interval)
             }
 
