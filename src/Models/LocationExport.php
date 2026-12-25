@@ -20,17 +20,15 @@ class LocationExport extends ExportModel
     #[Override]
     public function exportData(array $columns, array $options = []): array
     {
+        return iterator_to_array($this->exportRows($columns, $options), false);
+    }
+
+    #[Override]
+    public function exportRows(array $columns, array $options = []): iterable
+    {
         $query = Location::query()->orderBy('location_id');
 
-        if ($offset = array_get($options, 'offset')) {
-            $query->offset($offset);
-        }
-
-        if ($limit = array_get($options, 'limit')) {
-            $query->limit($limit);
-        }
-
-        return $query->get()->map(fn(Location $location): array => [
+        return $this->chunkedRows($query, $options, fn(Location $location): array => [
             'location_name' => $location->location_name,
             'location_email' => $location->location_email,
             'location_telephone' => $location->location_telephone,
@@ -44,6 +42,6 @@ class LocationExport extends ExportModel
             'location_lat' => $location->location_lat,
             'location_lng' => $location->location_lng,
             'location_status' => (int)$location->location_status,
-        ])->all();
+        ]);
     }
 }

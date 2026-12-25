@@ -38,6 +38,8 @@ Imports need a running queue worker, for example:
 php artisan queue:work
 ```
 
+A long import runs as a series of short jobs, so other queued jobs, such as emails, get their turn in between.
+
 With the `sync` queue driver, imports run immediately during the request, as before.
 
 ### Importing CSV files with your own headers
@@ -122,6 +124,22 @@ class MyCustomImport extends ImportModel
 ```
 
 Methods like `logCreated`, `logUpdated`, and `logError` can be used to log changes made during the import process. You can pass the `$rowNumber` and `$errorMessage` parameters to the `logError` method to log errors encountered during the import. Both `logCreated` and `logUpdated` methods do not accept any parameters, as they automatically log the creation or update of records.
+
+A long import is split over several jobs, each with a new instance of your model. `importData` is called with 25 rows at a time; set `$progressChunkSize` lower if a single row can take seconds. If your model remembers anything between rows, for example the IDs of categories it has already created, pass it on to the next job. It is stored as JSON:
+
+```php
+public function getState(): array
+{
+    return parent::getState() + ['categories' => $this->categoryIds];
+}
+
+protected function restoreState(array $state): void
+{
+    parent::restoreState($state);
+
+    $this->categoryIds = $state['categories'] ?? [];
+}
+```
 
 Here's an example of an import definition file `customimport.php` that registers the custom import type:
 

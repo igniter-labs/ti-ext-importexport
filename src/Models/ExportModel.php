@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace IgniterLabs\ImportExport\Models;
 
+use Closure;
+use Generator;
 use Igniter\Flame\Database\Model;
 use Igniter\System\Models\Country;
+use Illuminate\Database\Eloquent\Builder;
 use League\Csv\Writer as CsvWriter;
 use SplTempFileObject;
 
@@ -27,14 +30,38 @@ abstract class ExportModel extends Model
     abstract public function exportData(array $columns, array $options = []): array;
 
     /**
+     * The rows to export, one at a time. Override it to read the records in chunks, so a large
+     * export does not hold every row in memory; by default it gives the rows of exportData().
+     */
+    public function exportRows(array $columns, array $options = []): iterable
+    {
+        yield from $this->exportData($columns, $options);
+    }
+
+    /**
      * Export data based on column names and labels.
      * The $columns array should be in the format of:
      */
     public function export($columns, $options): CsvWriter
     {
-        $data = $this->exportData(array_keys($columns), $options);
+        $data = $this->exportRows(array_keys($columns), $options);
 
         return $this->processExportData($columns, $data, $options);
+    }
+
+    /**
+     * Writes the export to a CSV file row by row. A long-running worker keeps the peak memory
+     * of every request it serves, so a large export must not be built in memory first.
+     */
+    public function exportToFile(array $columns, array $options, string $path): void
+    {
+        $data = $this->exportRows(array_keys($columns), $options);
+
+        // The writer adds its byte order mark only when it outputs the whole document, so write
+        // it first: spreadsheet apps need it to read the file as UTF-8.
+        file_put_contents($path, CsvWriter::BOM_UTF8);
+
+        $this->prepareCsvWriter($options, $this->exportExtendColumns($columns), $data, CsvWriter::createFromPath($path, 'a'));
     }
 
     /**
@@ -48,6 +75,34 @@ abstract class ExportModel extends Model
     }
 
     /**
+     * Reads the query's records a chunk at a time, keeping its offset and limit options, and
+     * gives each one mapped to an export row.
+     */
+    protected function chunkedRows(Builder $query, array $options, Closure $map, int $chunkSize = 500): Generator
+    {
+        $offset = (int)array_get($options, 'offset', 0);
+        $remaining = array_get($options, 'limit') ? (int)array_get($options, 'limit') : null;
+
+        while ($remaining === null || $remaining > 0) {
+            $take = $remaining === null ? $chunkSize : min($chunkSize, $remaining);
+            $records = (clone $query)->offset($offset)->limit($take)->get();
+
+            foreach ($records as $record) {
+                yield $map($record);
+            }
+
+            if ($records->count() < $take) {
+                break;
+            }
+
+            $offset += $take;
+            if ($remaining !== null) {
+                $remaining -= $take;
+            }
+        }
+    }
+
+    /**
      * Used to override column definitions at export time.
      * @return array
      */
@@ -56,7 +111,7 @@ abstract class ExportModel extends Model
         return $columns;
     }
 
-    protected function prepareCsvWriter($options, $columns, $results): CsvWriter
+    protected function prepareCsvWriter($options, $columns, $results, ?CsvWriter $csvWriter = null): CsvWriter
     {
         $options = array_merge([
             'delimiter' => null,
@@ -64,7 +119,7 @@ abstract class ExportModel extends Model
             'escape' => null,
         ], $options);
 
-        $csvWriter = CsvWriter::createFromFileObject(new SplTempFileObject);
+        $csvWriter ??= CsvWriter::createFromFileObject(new SplTempFileObject);
 
         $csvWriter->setOutputBOM(CsvWriter::BOM_UTF8);
 

@@ -9,6 +9,7 @@ use Igniter\User\Models\Customer;
 use Igniter\User\Models\CustomerGroup;
 use IgniterLabs\ImportExport\Models\CustomerExport;
 use IgniterLabs\ImportExport\Models\CustomerImport;
+use Illuminate\Support\Facades\DB;
 
 function customerExportColumns(): array
 {
@@ -83,4 +84,34 @@ it('exports a customer csv that imports back without remapping', function(): voi
         ->and($imported->last_name)->toBe('Trip')
         ->and($imported->telephone)->toBe('0202')
         ->and($imported->addresses->pluck('address_1')->all())->toBe(['5 Loop Lane']);
+});
+
+it('writes the export to a file, the same as the export built in memory', function(): void {
+    Customer::query()->delete();
+    Customer::factory()->count(3)->create();
+    $columns = customerExportColumns();
+    $path = tempnam(sys_get_temp_dir(), 'export');
+
+    (new CustomerExport)->exportToFile($columns, [], $path);
+
+    expect(file_get_contents($path))->toBe((new CustomerExport)->export($columns, [])->toString());
+    unlink($path);
+});
+
+it('reads the customers a chunk at a time, keeping the offset and limit', function(): void {
+    Customer::query()->delete();
+    $emails = collect(range(1, 6))->map(fn(int $i): string => Customer::factory()->create(['email' => "chunk{$i}@example.com"])->email);
+    $export = new CustomerExport;
+    $queries = 0;
+    DB::listen(function($query) use (&$queries): void {
+        if (str_contains($query->sql, 'customers') && str_starts_with(strtolower($query->sql), 'select') && !str_contains($query->sql, '`customer_id` in')) {
+            $queries++;
+        }
+    });
+
+    // Chunks of 2, from the second customer, 3 customers: two reads of 2 and 1.
+    $rows = (fn(): array => iterator_to_array($this->chunkedRows(Customer::query()->orderBy('customer_id'), ['offset' => 1, 'limit' => 3], fn(Customer $customer): string => $customer->email, 2), false))->call($export);
+
+    expect($rows)->toBe($emails->slice(1, 3)->values()->all())
+        ->and($queries)->toBe(2);
 });

@@ -20,6 +20,11 @@ class LocationImport extends ImportModel
 {
     use UpsertsLocations;
 
+    /**
+     * Locations without coordinates are geocoded, which can take seconds for each row.
+     */
+    protected int $progressChunkSize = 1;
+
     #[Override]
     public function importData(array $results): void
     {

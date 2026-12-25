@@ -34,6 +34,23 @@ class MenuImport extends ImportModel
 {
     protected $categoryNameCache = [];
 
+    /**
+     * Categories are counted once per import, so the next run needs to know the ones already seen.
+     */
+    #[Override]
+    public function getState(): array
+    {
+        return parent::getState() + ['categories' => $this->categoryNameCache];
+    }
+
+    #[Override]
+    protected function restoreState(array $state): void
+    {
+        parent::restoreState($state);
+
+        $this->categoryNameCache = $state['categories'] ?? [];
+    }
+
     #[Override]
     public function importData(array $results): void
     {
