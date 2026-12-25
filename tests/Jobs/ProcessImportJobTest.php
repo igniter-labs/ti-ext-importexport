@@ -13,8 +13,13 @@ use IgniterLabs\ImportExport\Classes\ImportExportManager;
 use IgniterLabs\ImportExport\Jobs\ProcessImportJob;
 use IgniterLabs\ImportExport\Models\History;
 use IgniterLabs\ImportExport\Notifications\ImportFinishedNotification;
+use IgniterLabs\ImportExport\Tests\Fixtures\SlowMenuImport;
+use Illuminate\Contracts\Queue\Job as QueueJob;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
+use Mockery;
 use RuntimeException;
 
 beforeEach(function(): void {
@@ -108,3 +113,101 @@ it('marks the import failed, removes the file and notifies the admin', function(
     Notification::assertSentTo($history->user, ImportFinishedNotification::class);
     Mail::assertQueued(AnonymousTemplateMailable::class, fn($mail): bool => $mail->getTemplateCode() === 'igniterlabs.importexport::mail.import_failed');
 });
+
+/**
+ * Runs the job the way a queue worker does, always out of time after the first chunk of rows.
+ */
+function runInWorker(ProcessImportJob $job, int $retryAfter = 90): void
+{
+    config(['queue.connections.database.retry_after' => $retryAfter]);
+    $queueJob = Mockery::mock(QueueJob::class);
+    $queueJob->shouldReceive('getConnectionName')->andReturn('database');
+
+    $job->setJob($queueJob)->handle(resolve(ImportExportManager::class));
+}
+
+it('splits a long import over several jobs and adds up their results', function(): void {
+    Queue::fake();
+    SlowMenuImport::$chunks = [];
+    resolve(ImportExportManager::class)->registerImportExportsForType('import', 'tests', [
+        'slow-menus' => ['label' => 'Slow', 'model' => SlowMenuImport::class],
+    ]);
+
+    // Row 28 has no name. All rows share a category, which is counted once for the whole import.
+    $rows = collect(range(0, 59))->map(fn(int $i): string => ($i === 28 ? '' : 'Split Item '.$i).',Split Category')->implode("\n");
+    $history = queuedImportHistory('tests-slow-menus', "Title,Category\n".$rows."\n", [
+        'columns' => [['menu_name', 'Title'], ['categories', 'Category']],
+    ]);
+
+    runInWorker((new ProcessImportJob($history->getKey()))->onConnection('database')->onQueue('imports'), 3);
+
+    expect($history->refresh()->status)->toBe(History::STATUS_PROCESSING)
+        ->and($history->processed_rows)->toBe(25)
+        ->and($history->total_rows)->toBe(60)
+        ->and($history->csvExists())->toBeTrue();
+    Notification::assertNothingSent();
+
+    foreach ([25, 50] as $fromRow) {
+        $next = Queue::pushed(ProcessImportJob::class)->last();
+        expect($next->fromRow)->toBe($fromRow)
+            ->and($next->connection)->toBe('database')
+            ->and($next->queue)->toBe('imports');
+
+        runInWorker($next, 3);
+    }
+
+    Queue::assertPushed(ProcessImportJob::class, 2);
+    expect(SlowMenuImport::$chunks)->toBe([[0, 24], [25, 49], [50, 59]])
+        ->and($history->refresh()->status)->toBe(History::STATUS_COMPLETED)
+        ->and($history->processed_rows)->toBe(60)
+        ->and($history->error_message)->toContain('Created (60)', 'Updated (0)', 'Errors (1)')
+        ->and($history->csvExists())->toBeFalse()
+        ->and(Menu::query()->where('menu_name', 'like', 'Split Item %')->count())->toBe(59);
+    Notification::assertSentToTimes($history->user, ImportFinishedNotification::class, 1);
+});
+
+it('imports everything in one job while there is time', function(?int $retryAfter): void {
+    Queue::fake();
+    $rows = collect(range(1, 60))->map(fn(int $i): string => 'Quick Item '.$i)->implode("\n");
+    $history = queuedImportHistory('igniterlabs-importexport-menus', "Title\n".$rows."\n", ['columns' => [['menu_name', 'Title']]]);
+
+    runInWorker(new ProcessImportJob($history->getKey()), (int)$retryAfter);
+
+    Queue::assertNothingPushed();
+    expect($history->refresh()->status)->toBe(History::STATUS_COMPLETED)
+        ->and($history->processed_rows)->toBe(60);
+})->with([
+    'connection with a time limit' => [90],
+    'connection without one' => [null],
+]);
+
+it('does not split an import that runs inside the request', function(): void {
+    Queue::fake();
+    SlowMenuImport::$chunks = [];
+    resolve(ImportExportManager::class)->registerImportExportsForType('import', 'tests', [
+        'slow-menus' => ['label' => 'Slow', 'model' => SlowMenuImport::class],
+    ]);
+    $rows = collect(range(1, 30))->map(fn(int $i): string => 'Sync Item '.$i)->implode("\n");
+    $history = queuedImportHistory('tests-slow-menus', "Title\n".$rows."\n", ['columns' => [['menu_name', 'Title']]]);
+
+    (new ProcessImportJob($history->getKey()))
+        ->setJob(new SyncJob(app(), '{}', 'sync', 'sync'))
+        ->handle(resolve(ImportExportManager::class));
+
+    Queue::assertNothingPushed();
+    expect($history->refresh()->status)->toBe(History::STATUS_COMPLETED);
+});
+
+it('skips a follow-up job that is not next in line', function(string $status, int $processedRows): void {
+    $history = queuedImportHistory('igniterlabs-importexport-menus', "Name\nSkipped\n");
+    $history->update(['status' => $status, 'processed_rows' => $processedRows]);
+
+    (new ProcessImportJob($history->getKey(), 25))->handle(resolve(ImportExportManager::class));
+
+    expect($history->refresh()->status)->toBe($status)
+        ->and($history->processed_rows)->toBe($processedRows)
+        ->and($history->csvExists())->toBeTrue();
+})->with([
+    'already failed' => [History::STATUS_FAILED, 25],
+    'already continued' => [History::STATUS_PROCESSING, 50],
+]);

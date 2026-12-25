@@ -47,6 +47,18 @@ abstract class ImportModel extends Model
     protected ?Closure $progressCallback = null;
 
     /**
+     * Number of rows imported by earlier runs of the same import.
+     */
+    protected int $startRow = 0;
+
+    /**
+     * Time after which no new chunk is started, null to import all rows.
+     */
+    protected ?float $stopAt = null;
+
+    protected bool $hasRemainingRows = false;
+
+    /**
      * Register a callback receiving ($processedRows, $totalRows) as the import progresses.
      */
     public function onProgress(Closure $callback): static
@@ -54,6 +66,50 @@ abstract class ImportModel extends Model
         $this->progressCallback = $callback;
 
         return $this;
+    }
+
+    /**
+     * Stop once the given number of seconds have passed, after the chunk being imported.
+     * At least one chunk is imported. See hasRemainingRows().
+     */
+    public function stopAfter(int $seconds): static
+    {
+        $this->stopAt = microtime(true) + $seconds;
+
+        return $this;
+    }
+
+    /**
+     * Continue an import that stopped earlier, with the state it had then.
+     */
+    public function continueFrom(int $row, array $state): static
+    {
+        $this->startRow = $row;
+        $this->restoreState($state);
+
+        return $this;
+    }
+
+    /**
+     * Whether the import stopped before all rows were imported.
+     */
+    public function hasRemainingRows(): bool
+    {
+        return $this->hasRemainingRows;
+    }
+
+    /**
+     * What the rest of the import needs to know about the rows imported so far. It is stored as
+     * JSON. Extend this and restoreState() when importData() remembers anything between rows.
+     */
+    public function getState(): array
+    {
+        return ['stats' => $this->resultStats];
+    }
+
+    protected function restoreState(array $state): void
+    {
+        $this->resultStats = array_merge($this->resultStats, $state['stats'] ?? []);
     }
 
     /**
@@ -73,14 +129,21 @@ abstract class ImportModel extends Model
     protected function importInChunks(array $rows): void
     {
         $total = count($rows);
-        $processed = 0;
+        $processed = min($this->startRow, $total);
 
         $this->reportProgress($processed, $total);
 
-        foreach (array_chunk($rows, max(1, $this->progressChunkSize), true) as $chunk) {
+        $remaining = array_slice($rows, $processed, null, true);
+        foreach (array_chunk($remaining, max(1, $this->progressChunkSize), true) as $chunk) {
             $this->importData($chunk);
             $processed += count($chunk);
             $this->reportProgress($processed, $total);
+
+            if ($this->stopAt !== null && $processed < $total && microtime(true) >= $this->stopAt) {
+                $this->hasRemainingRows = true;
+
+                return;
+            }
         }
     }
 
